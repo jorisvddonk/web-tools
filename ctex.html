@@ -21,12 +21,47 @@
       text-align: center;
       background: repeating-conic-gradient(#eee 0 25%, #fff 0 50%) 0 0 / 16px 16px;
     }
-    .previewBox img, .previewBox canvas { max-width: 100%; max-height: 30rem; border-radius: 2px; }
+    .previewBox img, .previewBox canvas { max-width: 100%; max-height: 30rem; border-radius: 2px; cursor: zoom-in; }
     .previewBox .hint { background: var(--card); padding: 0.25rem 0.5rem; border-radius: 6px; }
     .metaTable th { width: 10.5rem; white-space: nowrap; text-transform: none; letter-spacing: 0; font-size: 0.85rem; }
     .metaTable td { font-family: var(--mono); font-size: 0.85rem; }
     .levelsTable td:first-child, .levelsTable th:first-child { width: 5.5rem; }
     .levelsTable tr.current td { background: #f6f2ff; }
+    body.lightbox-open { overflow: hidden; }
+    .lightbox {
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      background: #111;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 0.75rem;
+      padding: 1rem 1rem 3.5rem;
+    }
+    .lightbox img, .lightbox canvas {
+      display: block;
+      background: repeating-conic-gradient(#2a2a2a 0 25%, #3a3a3a 0 50%) 0 0 / 20px 20px;
+      box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.18), 0 12px 60px rgba(0, 0, 0, 0.55);
+      cursor: zoom-out;
+    }
+    .lightboxCaption { color: rgba(255, 255, 255, 0.78); font-size: 0.85rem; max-width: 90vw; text-align: center; }
+    .lightboxClose {
+      position: fixed;
+      top: 1rem;
+      right: 1rem;
+      width: 2.75rem;
+      height: 2.75rem;
+      padding: 0;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.12);
+      border: 1px solid rgba(255, 255, 255, 0.28);
+      color: #fff;
+      font-size: 1.5rem;
+      line-height: 1;
+    }
+    .lightboxClose:hover { background: rgba(255, 255, 255, 0.22); }
   </style>
 </head>
 <body>
@@ -65,6 +100,8 @@
           <label for="levelSelect" style="margin:0">Mip level</label>
           <select id="levelSelect" disabled></select>
           <span class="hint" id="levelHint"></span>
+          <span class="spacer"></span>
+          <button id="fullscreenBtn" type="button" class="secondary" disabled>View fullscreen</button>
         </div>
       </section>
 
@@ -94,6 +131,13 @@
     </footer>
   </main>
 
+  <div class="lightbox hidden" id="lightbox" role="dialog" aria-modal="true" aria-label="Fullscreen texture preview">
+    <button id="lightboxClose" class="lightboxClose" type="button" aria-label="Close fullscreen preview">&times;</button>
+    <img id="lightboxImg" class="hidden" alt="Fullscreen texture preview">
+    <canvas id="lightboxCanvas" class="hidden" aria-label="Fullscreen texture preview"></canvas>
+    <div class="lightboxCaption" id="lightboxCaption"></div>
+  </div>
+
   <script src="./toolkit.js"></script>
   <script src="./ctex.js"></script>
   <script>
@@ -116,6 +160,13 @@
     var copyBtn = document.getElementById("copyBtn");
     var downloadBtn = document.getElementById("downloadBtn");
     var downloadPngBtn = document.getElementById("downloadPngBtn");
+    var fullscreenBtn = document.getElementById("fullscreenBtn");
+    var lightbox = document.getElementById("lightbox");
+    var lightboxImg = document.getElementById("lightboxImg");
+    var lightboxCanvas = document.getElementById("lightboxCanvas");
+    var lightboxCaption = document.getElementById("lightboxCaption");
+    var lightboxClose = document.getElementById("lightboxClose");
+    var fullscreenSize = null;
 
     var state = {
       fileName: "",
@@ -150,7 +201,76 @@
       return (name || "texture").replace(/\.[^.]+$/, "") || "texture";
     }
 
+    function layoutFullscreenMedia(width, height) {
+      fullscreenSize = { width: width, height: height };
+      var availableWidth = Math.max(1, window.innerWidth - 32);
+      var availableHeight = Math.max(1, window.innerHeight - 96);
+      var scale = Math.min(availableWidth / width, availableHeight / height);
+      if (!isFinite(scale) || scale <= 0) scale = 1;
+      var displayWidth = Math.max(1, Math.round(width * scale));
+      var displayHeight = Math.max(1, Math.round(height * scale));
+      [lightboxImg, lightboxCanvas].forEach(function (media) {
+        media.style.width = displayWidth + "px";
+        media.style.height = displayHeight + "px";
+        media.style.imageRendering = scale > 1 ? "pixelated" : "auto";
+      });
+    }
+
+    function closeFullscreen(restoreFocus) {
+      if (lightbox.classList.contains("hidden")) return;
+      lightbox.classList.add("hidden");
+      lightboxImg.onload = null;
+      lightboxImg.removeAttribute("src");
+      lightboxImg.classList.add("hidden");
+      lightboxCanvas.classList.add("hidden");
+      lightboxCaption.textContent = "";
+      fullscreenSize = null;
+      document.body.classList.remove("lightbox-open");
+      if (restoreFocus !== false && !fullscreenBtn.disabled) fullscreenBtn.focus();
+    }
+
+    function openFullscreen() {
+      var parsed = state.parsed;
+      if (!parsed) return;
+      var level = parsed.levels[state.levelIndex];
+      if (!level) return;
+
+      var width, height;
+      lightboxImg.onload = null;
+      lightboxImg.removeAttribute("src");
+      lightboxImg.classList.add("hidden");
+      lightboxCanvas.classList.add("hidden");
+
+      if (parsed.previewKind === "raw") {
+        if (!state.rawLevel) return;
+        width = previewCanvas.width;
+        height = previewCanvas.height;
+        lightboxCanvas.width = width;
+        lightboxCanvas.height = height;
+        lightboxCanvas.getContext("2d").drawImage(previewCanvas, 0, 0);
+        lightboxCanvas.classList.remove("hidden");
+        layoutFullscreenMedia(width, height);
+      } else {
+        if (!state.imageReady) return;
+        width = previewImg.naturalWidth || level.width;
+        height = previewImg.naturalHeight || level.height;
+        lightboxImg.onload = function () {
+          if (lightbox.classList.contains("hidden")) return;
+          layoutFullscreenMedia(lightboxImg.naturalWidth || width, lightboxImg.naturalHeight || height);
+        };
+        lightboxImg.src = previewImg.src;
+        lightboxImg.classList.remove("hidden");
+        layoutFullscreenMedia(width, height);
+      }
+
+      lightboxCaption.textContent = levelHint.textContent + " \u00b7 click the preview or press Esc to close";
+      lightbox.classList.remove("hidden");
+      document.body.classList.add("lightbox-open");
+      lightboxClose.focus();
+    }
+
     function clearPreview(message) {
+      closeFullscreen(false);
       ++state.token;
       if (state.previewUrl) {
         URL.revokeObjectURL(state.previewUrl);
@@ -167,6 +287,7 @@
       previewEmpty.textContent = message || "";
       previewEmpty.classList.toggle("hidden", !message);
       downloadPngBtn.disabled = true;
+      fullscreenBtn.disabled = true;
     }
 
     function resetAll() {
@@ -365,6 +486,7 @@
         previewEmpty.classList.add("hidden");
         state.imageReady = true;
         downloadPngBtn.disabled = false;
+        fullscreenBtn.disabled = false;
         var actual = previewImg.naturalWidth + " \u00d7 " + previewImg.naturalHeight;
         var extra = kind === "png" ? "PNG" : "WebP";
         if (previewImg.naturalWidth !== level.width || previewImg.naturalHeight !== level.height) {
@@ -406,6 +528,7 @@
       state.rawLevel = decoded;
       state.rawScaled = decoded.scaled;
       downloadPngBtn.disabled = false;
+      fullscreenBtn.disabled = false;
       updateLevelHint(level, decoded.scaled
         ? "raw \u00b7 preview scaled to " + decoded.width + " \u00d7 " + decoded.height
         : "raw");
@@ -580,6 +703,32 @@
     copyBtn.addEventListener("click", copyMetadata);
     downloadBtn.addEventListener("click", downloadLevel);
     downloadPngBtn.addEventListener("click", downloadPng);
+    fullscreenBtn.addEventListener("click", openFullscreen);
+    previewImg.addEventListener("click", openFullscreen);
+    previewCanvas.addEventListener("click", openFullscreen);
+    lightboxClose.addEventListener("click", function () {
+      closeFullscreen();
+    });
+    lightboxImg.addEventListener("click", function () {
+      closeFullscreen();
+    });
+    lightboxCanvas.addEventListener("click", function () {
+      closeFullscreen();
+    });
+    lightbox.addEventListener("click", function (event) {
+      if (event.target === lightbox) closeFullscreen();
+    });
+    document.addEventListener("keydown", function (event) {
+      if (event.key === "Escape" && !lightbox.classList.contains("hidden")) {
+        event.preventDefault();
+        closeFullscreen();
+      }
+    });
+    window.addEventListener("resize", function () {
+      if (fullscreenSize && !lightbox.classList.contains("hidden")) {
+        layoutFullscreenMedia(fullscreenSize.width, fullscreenSize.height);
+      }
+    });
     document.getElementById("clearBtn").addEventListener("click", function () {
       resetAll();
       fileInput.value = "";
