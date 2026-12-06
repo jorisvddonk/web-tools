@@ -54,6 +54,7 @@ Every tool is a single page at `https://jorisvddonk.github.io/web-tools/<name>.h
 | --- | --- | --- |
 | CTEX viewer | [ctex.html](https://jorisvddonk.github.io/web-tools/ctex.html) | Inspect one or more Godot 4 `.ctex`/`.stex` files, each in its own card, with headers, flags, mip levels, payload offsets, PNG/WebP/raw previews and fullscreen |
 | MP3STR player | [mp3str.html](https://jorisvddonk.github.io/web-tools/mp3str.html) | Extract and play the MP3 stream inside a Godot 4 `.mp3str` resource, with BPM/beat/loop metadata and downloads |
+| OggVorbisSTR player | [oggvorbisstr.html](https://jorisvddonk.github.io/web-tools/oggvorbisstr.html) | Rebuild and play the Ogg Vorbis stream inside a Godot 4 `.oggvorbisstr` resource, with BPM/beat/loop metadata and downloads |
 | Sample player | [sample.html](https://jorisvddonk.github.io/web-tools/sample.html) | Decode and play Godot 4 `.sample` resources using PCM, IMA ADPCM or QOA, with sample-rate, channel, loop and download details |
 
 ## Not included

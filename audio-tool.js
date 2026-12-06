@@ -5,7 +5,8 @@
   var kind = document.body.getAttribute("data-audio-kind");
   var CONFIG = {
     mp3str: { accept: ".mp3str,.mp3", parse: GodotAudio.parseMp3str },
-    sample: { accept: ".sample,.wav", parse: GodotAudio.parseSample }
+    sample: { accept: ".sample,.wav", parse: GodotAudio.parseSample },
+    oggvorbisstr: { accept: ".oggvorbisstr,.ogg", parse: GodotAudio.parseOggVorbis }
   }[kind];
   if (!CONFIG) return;
 

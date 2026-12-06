@@ -18,6 +18,14 @@ Lossless and lossy texture modes embed PNG or WebP data, which is previewed dire
 
 The tool reads the binary `AudioStreamMP3` resource and hands the embedded MP3 stream to the browser's audio decoder. **Download** saves the MP3; **Copy metadata** copies the parsed values as JSON.
 
+## Play an Ogg Vorbis stream
+
+1. Open the [OggVorbisSTR player](https://jorisvddonk.github.io/web-tools/oggvorbisstr.html).
+2. Drop one or more `.oggvorbisstr` resources from a Godot 4 project. Plain `.ogg` files also work.
+3. Use the player on the card. The metadata lists the packet and page counts, sample rate, BPM, beat count, bar beats, loop flag, loop offset and tags.
+
+The resource stores Vorbis as grouped packets rather than a complete `.ogg` file. The tool rebuilds a valid Ogg stream from those packets and plays it with the browser's audio decoder. **Download** saves the rebuilt Ogg Vorbis file.
+
 ## Play a sample
 
 1. Open the [Sample player](https://jorisvddonk.github.io/web-tools/sample.html).

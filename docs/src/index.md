@@ -28,7 +28,7 @@ This book is the manual. It is organised with the [Diátaxis](https://diataxis.f
 | Data and text | JSON formatter, JSON Schema tester, JSON to types, YAML ↔ JSON, JSONPath, CSV ↔ JSON, diff, regex, case, lines, escape, unicode, Markdown tables, `.env`, base64 |
 | Web, time and security | JWT decoder, URL inspector, curl converter, timestamps, cron, hashes, UUID/ULID |
 | Images and design | Diagram renderer, image resizer, favicon generator, QR codes, colour and contrast, CSS generators, SVG viewer, palette, RGBA extractor |
-| Godot | CTEX viewer, MP3STR player, sample player |
+| Godot | CTEX viewer, MP3STR player, OggVorbisSTR player, sample player |
 
 See [Tools](reference/tools.md) for the full table with links.
 

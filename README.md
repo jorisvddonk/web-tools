@@ -62,6 +62,7 @@ The diagram renderer intentionally omits PlantUML because it requires a server-s
 | --- | --- |
 | [ctex viewer](https://jorisvddonk.github.io/web-tools/ctex.html) | Inspect one or more Godot 4 `.ctex`/`.stex` textures: header fields, flags, mip levels and payload offsets, with a per-file card, previews of embedded PNG, WebP and uncompressed image data, and a fullscreen view. |
 | [mp3str player](https://jorisvddonk.github.io/web-tools/mp3str.html) | Play the MP3 streams inside Godot 4 `.mp3str` resources, with BPM, beats, loop details and MP3 downloads. |
+| [oggvorbisstr player](https://jorisvddonk.github.io/web-tools/oggvorbisstr.html) | Play the Ogg Vorbis streams inside Godot 4 `.oggvorbisstr` resources, rebuilding the Ogg stream from its packet sequence. |
 | [sample player](https://jorisvddonk.github.io/web-tools/sample.html) | Play Godot 4 `.sample` resources by decoding 8/16-bit PCM, IMA ADPCM or QOA to WAV, with sample-rate, channel, loop and download details. |
 
 Full documentation for every tool lives in the mdBook guide under [`docs/`](docs/): start at the [tutorials](docs/src/tutorials/first-five-minutes.md), follow a [how-to guide](docs/src/how-to/format-and-validate-json.md), look things up in the [reference](docs/src/reference/tools.md), or read the [explanation](docs/src/explanation/architecture.md).

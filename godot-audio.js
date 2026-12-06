@@ -54,6 +54,26 @@
 
   var IMA_INDEX_TABLE = [-1, -1, -1, -1, 2, 4, 6, 8, -1, -1, -1, -1, 2, 4, 6, 8];
 
+  var OGG_CRC_TABLE = (function () {
+    var table = new Uint32Array(256);
+    for (var i = 0; i < 256; i++) {
+      var value = i << 24;
+      for (var bit = 0; bit < 8; bit++) {
+        value = (value & 0x80000000) ? ((value << 1) ^ 0x04c11db7) : (value << 1);
+      }
+      table[i] = value >>> 0;
+    }
+    return table;
+  })();
+
+  function oggCrc(bytes) {
+    var crc = 0;
+    for (var i = 0; i < bytes.length; i++) {
+      crc = (((crc << 8) >>> 0) ^ OGG_CRC_TABLE[((crc >>> 24) ^ bytes[i]) & 0xff]) >>> 0;
+    }
+    return crc >>> 0;
+  }
+
   function fail(message) {
     throw new Error(message);
   }
@@ -365,23 +385,32 @@
       }
     }
 
-    var main = internal[internal.length - 1];
-    pos = main.offset;
-    var resourceType = ustring();
-    var propertyCount = u32();
-    var properties = {};
-    for (var p = 0; p < propertyCount; p++) {
-      var propertyName = stringRef();
-      properties[propertyName] = parseVariant();
+    var internalResources = [];
+    for (var resourceIndex = 0; resourceIndex < internal.length; resourceIndex++) {
+      pos = internal[resourceIndex].offset;
+      var resourceType = ustring();
+      var propertyCount = u32();
+      var properties = {};
+      for (var p = 0; p < propertyCount; p++) {
+        var propertyName = stringRef();
+        properties[propertyName] = parseVariant();
+      }
+      internalResources.push({
+        path: internal[resourceIndex].path,
+        type: resourceType,
+        properties: properties
+      });
     }
 
+    var mainResource = internalResources[internalResources.length - 1];
     return {
       magic: "RSRC",
       version: verMajor + "." + verMinor,
       formatVersion: verFormat,
       headerType: type,
-      resourceType: resourceType,
-      properties: properties,
+      resourceType: mainResource.type,
+      properties: mainResource.properties,
+      internal: internalResources,
       uid: uid,
       byteLength: length
     };
@@ -616,6 +645,156 @@
     };
   }
 
+  /* ------------------------------------------------------- Ogg Vorbis */
+
+  function buildOggStream(packetPages, granulePositions) {
+    if (!packetPages || !packetPages.length) fail("The Ogg packet sequence is empty.");
+    var serial = 0x4f67676f; // "Oggo"
+    var pages = [];
+    var totalSize = 0;
+
+    for (var pageIndex = 0; pageIndex < packetPages.length; pageIndex++) {
+      var packets = packetPages[pageIndex];
+      if (!packets || !packets.length) fail("An Ogg page in the packet sequence has no packets.");
+      var lacing = [];
+      var bodyParts = [];
+      var bodySize = 0;
+      for (var packetIndex = 0; packetIndex < packets.length; packetIndex++) {
+        var packet = toBytes(packets[packetIndex]);
+        var remaining = packet.length;
+        while (remaining >= 255) {
+          lacing.push(255);
+          remaining -= 255;
+        }
+        lacing.push(remaining);
+        bodyParts.push(packet);
+        bodySize += packet.length;
+      }
+      if (lacing.length > 255) fail("An Ogg page needs more than 255 segments.");
+
+      var headerSize = 27 + lacing.length;
+      var page = new Uint8Array(headerSize + bodySize);
+      var view = new DataView(page.buffer);
+      page[0] = 0x4f; page[1] = 0x67; page[2] = 0x67; page[3] = 0x53; // OggS
+      view.setUint8(4, 0);
+      var headerType = 0;
+      if (pageIndex === 0) headerType |= 0x02; // BOS
+      if (pageIndex === packetPages.length - 1) headerType |= 0x04; // EOS
+      view.setUint8(5, headerType);
+
+      var granule = granulePositions && granulePositions[pageIndex] !== undefined
+        ? granulePositions[pageIndex]
+        : 0n;
+      if (typeof granule !== "bigint") granule = BigInt(granule || 0);
+      granule = BigInt.asUintN(64, granule);
+      view.setUint32(6, Number(granule & 0xffffffffn), true);
+      view.setUint32(10, Number((granule >> 32n) & 0xffffffffn), true);
+      view.setUint32(14, serial, true);
+      view.setUint32(18, pageIndex, true);
+      view.setUint32(22, 0, true);
+      view.setUint8(26, lacing.length);
+      for (var l = 0; l < lacing.length; l++) view.setUint8(27 + l, lacing[l]);
+
+      var offset = headerSize;
+      for (var b = 0; b < bodyParts.length; b++) {
+        page.set(bodyParts[b], offset);
+        offset += bodyParts[b].length;
+      }
+      view.setUint32(22, oggCrc(page), true);
+      pages.push(page);
+      totalSize += page.length;
+    }
+
+    var output = new Uint8Array(totalSize);
+    var outputOffset = 0;
+    pages.forEach(function (page) {
+      output.set(page, outputOffset);
+      outputOffset += page.length;
+    });
+    return output;
+  }
+
+  function parseOggVorbis(input) {
+    var bytes = toBytes(input);
+    if (ascii(bytes, 0, 4) === "OggS") {
+      return {
+        kind: "oggvorbisstr",
+        resourceType: "Raw Ogg Vorbis",
+        summary: "Ogg Vorbis \u00b7 " + formatBytes(bytes.length),
+        fields: [
+          ["Resource", "Raw Ogg Vorbis"],
+          ["Ogg data", bytes.length + " bytes (" + formatBytes(bytes.length) + ")"]
+        ],
+        warning: null,
+        playable: { bytes: bytes, mime: "audio/ogg", extension: "ogg", label: "Ogg Vorbis" },
+        raw: null
+      };
+    }
+    if (ascii(bytes, 0, 4) !== "RSRC") {
+      fail("Not a Godot .oggvorbisstr resource or an Ogg Vorbis stream.");
+    }
+
+    var resource = parseBinaryResource(bytes);
+    if (resource.resourceType !== "AudioStreamOggVorbis") {
+      fail("Expected an AudioStreamOggVorbis resource, found " + resource.resourceType + ".");
+    }
+    var properties = resource.properties;
+    var sequenceRef = properties.packet_sequence;
+    var sequence = sequenceRef && typeof sequenceRef === "object" && sequenceRef.internal !== undefined
+      ? resource.internal[sequenceRef.internal]
+      : null;
+    if (!sequence || sequence.type !== "OggPacketSequence") {
+      fail("The AudioStreamOggVorbis resource has no OggPacketSequence.");
+    }
+
+    var sequenceProperties = sequence.properties;
+    var packetPages = sequenceProperties.packet_data;
+    var granules = sequenceProperties.granule_positions || [];
+    var sampleRate = sequenceProperties.sampling_rate || 44100;
+    if (!Array.isArray(packetPages) || !packetPages.length) {
+      fail("The Ogg packet sequence has no packet data.");
+    }
+
+    var packetCount = 0;
+    packetPages.forEach(function (page) { packetCount += page.length; });
+    var ogg = buildOggStream(packetPages, granules);
+    var lastGranule = granules.length ? granules[granules.length - 1] : 0n;
+    if (typeof lastGranule !== "bigint") lastGranule = BigInt(lastGranule || 0);
+    var duration = sampleRate ? Number(lastGranule) / sampleRate : 0;
+
+    var loop = !!properties.loop;
+    var loopOffset = properties.loop_offset || 0;
+    var bpm = properties.bpm || 0;
+    var beatCount = properties.beat_count || 0;
+    var barBeats = properties.bar_beats !== undefined ? properties.bar_beats : 4;
+    var tags = properties.tags && Object.keys(properties.tags).length ? properties.tags : null;
+
+    var fields = [
+      ["Resource", resource.resourceType],
+      ["Ogg packets", String(packetCount)],
+      ["Ogg pages", String(packetPages.length)],
+      ["Ogg data", ogg.length + " bytes (" + formatBytes(ogg.length) + ")"],
+      ["Sample rate", sampleRate + " Hz"],
+      ["BPM", bpm ? String(bpm) : "not set"],
+      ["Beat count", beatCount ? String(beatCount) : "not set"],
+      ["Bar beats", String(barBeats)],
+      ["Loop", loop ? "yes" : "no"],
+      ["Loop offset", loopOffset ? loopOffset + " s" : "0 s"]
+    ];
+    if (tags) fields.push(["Tags", JSON.stringify(tags)]);
+
+    return {
+      kind: "oggvorbisstr",
+      resourceType: resource.resourceType,
+      summary: resource.resourceType + " \u00b7 Ogg Vorbis \u00b7 " + sampleRate + " Hz \u00b7 " +
+        formatDuration(duration),
+      fields: fields,
+      warning: null,
+      playable: { bytes: ogg, mime: "audio/ogg", extension: "ogg", label: "Ogg Vorbis" },
+      raw: null
+    };
+  }
+
   /* -------------------------------------------------------- audio tools */
 
   function looksLikeMp3(bytes) {
@@ -775,6 +954,7 @@
     parseBinaryResource: parseBinaryResource,
     parseMp3str: parseMp3str,
     parseSample: parseSample,
+    parseOggVorbis: parseOggVorbis,
     decodeQoa: decodeQoa,
     decodeImaAdpcm: decodeImaAdpcm,
     parseWav: parseWav,
