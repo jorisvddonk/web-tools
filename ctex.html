@@ -1,0 +1,591 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ctex viewer</title>
+  <meta name="description" content="Inspect Godot .ctex compressed textures and preview the embedded PNG, WebP or raw image data locally.">
+  <link rel="stylesheet" href="./style.css">
+  <style>
+    #dropZone { border: 2px dashed var(--border); border-radius: 10px; padding: 1.5rem; text-align: center; cursor: pointer; background: #fff; }
+    #dropZone.dragging { border-color: var(--accent); background: #faf8ff; }
+    .previewBox {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 0.75rem;
+      min-height: 12rem;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      background: repeating-conic-gradient(#eee 0 25%, #fff 0 50%) 0 0 / 16px 16px;
+    }
+    .previewBox img, .previewBox canvas { max-width: 100%; max-height: 30rem; border-radius: 2px; }
+    .previewBox .hint { background: var(--card); padding: 0.25rem 0.5rem; border-radius: 6px; }
+    .metaTable th { width: 10.5rem; white-space: nowrap; text-transform: none; letter-spacing: 0; font-size: 0.85rem; }
+    .metaTable td { font-family: var(--mono); font-size: 0.85rem; }
+    .levelsTable td:first-child, .levelsTable th:first-child { width: 5.5rem; }
+    .levelsTable tr.current td { background: #f6f2ff; }
+  </style>
+</head>
+<body>
+  <main class="wide">
+    <a class="back" href="./index.html">&larr; all tools</a>
+    <h1>ctex viewer</h1>
+    <p class="subtitle">Inspect a Godot compressed texture and preview the image inside. Nothing is uploaded.</p>
+
+    <div id="dropZone" role="button" tabindex="0">
+      <strong>Drop a .ctex file here</strong> or click to choose one
+      <div class="hint" style="margin-top:0.25rem">Godot 4 <span class="mono">GST2</span> textures (.ctex or .stex), with PNG, WebP, raw or Basis Universal data</div>
+      <input type="file" id="fileInput" accept=".ctex,.stex" class="hidden">
+    </div>
+
+    <div class="row" style="margin-top:1rem">
+      <span id="statusBadge" class="badge muted">waiting for file</span>
+      <span id="statusHint" class="hint"></span>
+      <span class="spacer"></span>
+      <button id="copyBtn" type="button" class="secondary" disabled>Copy metadata</button>
+      <button id="downloadBtn" type="button" class="secondary" disabled>Download level</button>
+      <button id="downloadPngBtn" type="button" class="secondary" disabled>Download PNG</button>
+      <button id="clearBtn" type="button" class="secondary">Clear</button>
+    </div>
+    <div class="hint" id="warning" style="color:var(--warn)"></div>
+    <div class="error" id="error" role="alert"></div>
+
+    <div class="grid">
+      <section class="card" style="margin-top:0">
+        <h2>Preview</h2>
+        <div class="previewBox" id="previewWrap">
+          <div class="hint" id="previewEmpty">No file loaded.</div>
+          <img id="previewImg" class="hidden" alt="Texture preview">
+          <canvas id="previewCanvas" class="hidden"></canvas>
+        </div>
+        <div class="row" style="margin-top:0.75rem">
+          <label for="levelSelect" style="margin:0">Mip level</label>
+          <select id="levelSelect" disabled></select>
+          <span class="hint" id="levelHint"></span>
+        </div>
+      </section>
+
+      <section class="card" style="margin-top:0">
+        <h2>Contents</h2>
+        <table class="metaTable">
+          <tbody id="metaBody"></tbody>
+        </table>
+      </section>
+    </div>
+
+    <section class="card">
+      <h2>Mipmap levels</h2>
+      <table class="levelsTable">
+        <thead>
+          <tr><th>Level</th><th>Size</th><th>Bytes</th><th>Offset</th><th></th></tr>
+        </thead>
+        <tbody id="levelsBody"></tbody>
+      </table>
+      <div class="hint" id="levelsEmpty">Load a texture to see its payload layout.</div>
+    </section>
+
+    <footer>
+      Reads the streamable <span class="mono">GST2</span> container written by Godot 4. PNG and WebP levels are previewed from the
+      embedded bytes; uncompressed image formats are decoded in the browser. VRAM-compressed formats (DXT, ETC2, ASTC)
+      and Basis Universal payloads are listed as metadata only. Godot 3 <span class="mono">GDST</span> files are not supported.
+    </footer>
+  </main>
+
+  <script src="./toolkit.js"></script>
+  <script src="./ctex.js"></script>
+  <script>
+    "use strict";
+
+    var dropZone = document.getElementById("dropZone");
+    var fileInput = document.getElementById("fileInput");
+    var statusBadge = document.getElementById("statusBadge");
+    var statusHint = document.getElementById("statusHint");
+    var warningEl = document.getElementById("warning");
+    var errorEl = document.getElementById("error");
+    var previewImg = document.getElementById("previewImg");
+    var previewCanvas = document.getElementById("previewCanvas");
+    var previewEmpty = document.getElementById("previewEmpty");
+    var levelSelect = document.getElementById("levelSelect");
+    var levelHint = document.getElementById("levelHint");
+    var metaBody = document.getElementById("metaBody");
+    var levelsBody = document.getElementById("levelsBody");
+    var levelsEmpty = document.getElementById("levelsEmpty");
+    var copyBtn = document.getElementById("copyBtn");
+    var downloadBtn = document.getElementById("downloadBtn");
+    var downloadPngBtn = document.getElementById("downloadPngBtn");
+
+    var state = {
+      fileName: "",
+      fileSize: 0,
+      bytes: null,
+      parsed: null,
+      levelIndex: 0,
+      previewUrl: null,
+      token: 0,
+      loadToken: 0,
+      rawLevel: null,
+      rawScaled: false,
+      imageReady: false
+    };
+
+    function setStatus(kind, label, hint) {
+      statusBadge.className = "badge " + kind;
+      statusBadge.textContent = label;
+      statusHint.textContent = hint || "";
+    }
+
+    function showError(message) {
+      errorEl.textContent = message;
+      setStatus("bad", "error", "");
+    }
+
+    function appendWarning(message) {
+      warningEl.textContent = warningEl.textContent ? warningEl.textContent + " " + message : message;
+    }
+
+    function baseName(name) {
+      return (name || "texture").replace(/\.[^.]+$/, "") || "texture";
+    }
+
+    function clearPreview(message) {
+      ++state.token;
+      if (state.previewUrl) {
+        URL.revokeObjectURL(state.previewUrl);
+        state.previewUrl = null;
+      }
+      state.rawLevel = null;
+      state.rawScaled = false;
+      state.imageReady = false;
+      previewImg.onload = null;
+      previewImg.onerror = null;
+      previewImg.removeAttribute("src");
+      previewImg.classList.add("hidden");
+      previewCanvas.classList.add("hidden");
+      previewEmpty.textContent = message || "";
+      previewEmpty.classList.toggle("hidden", !message);
+      downloadPngBtn.disabled = true;
+    }
+
+    function resetAll() {
+      clearPreview("No file loaded.");
+      ++state.loadToken;
+      state.fileName = "";
+      state.fileSize = 0;
+      state.bytes = null;
+      state.parsed = null;
+      state.levelIndex = 0;
+      metaBody.innerHTML = "";
+      levelsBody.innerHTML = "";
+      levelsEmpty.classList.remove("hidden");
+      levelSelect.innerHTML = "";
+      levelSelect.disabled = true;
+      levelHint.textContent = "";
+      warningEl.textContent = "";
+      errorEl.textContent = "";
+      copyBtn.disabled = true;
+      downloadBtn.disabled = true;
+      fileInput.value = "";
+      setStatus("muted", "waiting for file", "");
+    }
+
+    function addMetaRow(label, value) {
+      var tr = document.createElement("tr");
+      var th = document.createElement("th");
+      th.textContent = label;
+      var td = document.createElement("td");
+      td.textContent = value;
+      tr.appendChild(th);
+      tr.appendChild(td);
+      metaBody.appendChild(tr);
+    }
+
+    function flagText(flags) {
+      var parts = [];
+      if (flags.names.length) parts.push(flags.names.join(", "));
+      if (flags.unknown) parts.push("unknown bits 0x" + flags.unknown.toString(16));
+      var hex = "0x" + flags.value.toString(16).padStart(8, "0");
+      return parts.length ? hex + " \u2014 " + parts.join("; ") : hex + " \u2014 none";
+    }
+
+    function renderMetadata() {
+      var parsed = state.parsed;
+      var header = parsed.header;
+      metaBody.innerHTML = "";
+
+      addMetaRow("File", state.fileName + " (" + Toolkit.formatBytes(state.fileSize) + ")");
+      addMetaRow("Container", header.magic + " \u00b7 version " + header.version);
+      addMetaRow("Recorded size", header.logicalWidth + " \u00d7 " + header.logicalHeight + " px");
+      addMetaRow("Image size", header.width + " \u00d7 " + header.height + " px");
+      addMetaRow("Embedded data", header.dataFormatName + " (" + header.dataFormat + ")");
+      addMetaRow("Image format", header.imageFormatName + " (" + header.imageFormat + ")");
+      addMetaRow("Flags", flagText(parsed.flags));
+      addMetaRow("Mipmap limit", header.mipmapLimit === 4294967295
+        ? "-1 (no limit)"
+        : String(header.mipmapLimit));
+      addMetaRow("Mipmap levels", parsed.previewKind === "basis"
+        ? header.mipmapCount + " extra (single Basis payload)"
+        : header.mipmapCount + " extra (" + parsed.levels.length + " total)");
+      addMetaRow("Payload", "bytes 52\u2013" + parsed.payloadEnd + " (" + (parsed.payloadEnd - 52) + " bytes)");
+      addMetaRow("Trailing bytes", parsed.trailing > 0 ? String(parsed.trailing) + " after the payload" : "none");
+      addMetaRow("Reserved", "[" + header.reserved.join(", ") + "]");
+    }
+
+    function levelLabel(level) {
+      return "Level " + level.index + " \u2014 " + level.width + " \u00d7 " + level.height +
+        " (" + Toolkit.formatBytes(level.size) + ")";
+    }
+
+    function canPreview() {
+      var kind = state.parsed && state.parsed.previewKind;
+      return kind === "png" || kind === "webp" || kind === "raw";
+    }
+
+    function populateLevelSelect() {
+      levelSelect.innerHTML = "";
+      var parsed = state.parsed;
+      parsed.levels.forEach(function (level) {
+        var option = document.createElement("option");
+        option.value = String(level.index);
+        option.textContent = levelLabel(level);
+        levelSelect.appendChild(option);
+      });
+      levelSelect.value = "0";
+      levelSelect.disabled = parsed.levels.length < 2 || !canPreview();
+    }
+
+    function renderLevels() {
+      var parsed = state.parsed;
+      levelsBody.innerHTML = "";
+      levelsEmpty.classList.toggle("hidden", parsed.levels.length > 0);
+
+      parsed.levels.forEach(function (level) {
+        var tr = document.createElement("tr");
+        if (level.index === state.levelIndex) tr.className = "current";
+
+        var levelCell = document.createElement("td");
+        levelCell.textContent = String(level.index);
+        tr.appendChild(levelCell);
+
+        var sizeCell = document.createElement("td");
+        sizeCell.className = "mono";
+        sizeCell.textContent = level.width + " \u00d7 " + level.height;
+        tr.appendChild(sizeCell);
+
+        var bytesCell = document.createElement("td");
+        bytesCell.className = "num";
+        bytesCell.textContent = level.size.toLocaleString();
+        tr.appendChild(bytesCell);
+
+        var offsetCell = document.createElement("td");
+        offsetCell.className = "mono";
+        offsetCell.textContent = level.offset + " (0x" + level.offset.toString(16) + ")";
+        tr.appendChild(offsetCell);
+
+        var actionCell = document.createElement("td");
+        var button = document.createElement("button");
+        button.type = "button";
+        button.className = "secondary tiny";
+        button.textContent = "Show";
+        button.disabled = !canPreview();
+        button.addEventListener("click", function () {
+          selectLevel(level.index);
+        });
+        actionCell.appendChild(button);
+        tr.appendChild(actionCell);
+
+        levelsBody.appendChild(tr);
+      });
+    }
+
+    function selectLevel(index) {
+      if (!state.parsed) return;
+      state.levelIndex = index;
+      levelSelect.value = String(index);
+      Array.prototype.forEach.call(levelsBody.children, function (row, i) {
+        row.classList.toggle("current", i === index);
+      });
+      renderPreview();
+    }
+
+    function updateLevelHint(level, extra) {
+      var parsed = state.parsed;
+      var text = level.width + " \u00d7 " + level.height + " \u00b7 " + Toolkit.formatBytes(level.size) +
+        " \u00b7 " + parsed.header.imageFormatName;
+      if (extra) text += " \u00b7 " + extra;
+      levelHint.textContent = text;
+    }
+
+    function renderPreview() {
+      var parsed = state.parsed;
+      if (!parsed) return;
+      var level = parsed.levels[state.levelIndex];
+      if (!level) return;
+
+      clearPreview("");
+      setStatus("ok", "parsed", state.fileName + " \u00b7 " + parsed.header.width + " \u00d7 " +
+        parsed.header.height + " \u00b7 " + parsed.header.dataFormatName + " \u00b7 " +
+        parsed.header.imageFormatName + " \u00b7 " + Toolkit.formatBytes(state.fileSize));
+
+      if (parsed.previewKind === "png" || parsed.previewKind === "webp") {
+        renderEmbedded(level, parsed.previewKind);
+      } else if (parsed.previewKind === "raw") {
+        renderRaw(level);
+      } else if (parsed.previewKind === "basis") {
+        previewEmpty.textContent = "The image is encoded with Basis Universal, which needs a transcoder. Metadata is shown instead.";
+        previewEmpty.classList.remove("hidden");
+        updateLevelHint(level, "single Basis payload");
+        setStatus("warn", "metadata only", state.fileName + " \u00b7 Basis Universal");
+      } else if (parsed.previewKind === "compressed") {
+        previewEmpty.textContent = "This level uses " + parsed.header.imageFormatName +
+          ", a GPU-compressed format that cannot be decoded in the browser. Metadata is shown instead.";
+        previewEmpty.classList.remove("hidden");
+        updateLevelHint(level, "GPU-compressed");
+        setStatus("warn", "metadata only", state.fileName + " \u00b7 " + parsed.header.imageFormatName);
+      } else {
+        previewEmpty.textContent = "No preview is available for this payload.";
+        previewEmpty.classList.remove("hidden");
+        updateLevelHint(level, "unrecognised layout");
+        setStatus("warn", "metadata only", state.fileName);
+      }
+    }
+
+    function renderEmbedded(level, kind) {
+      var token = ++state.token;
+      var blob = new Blob([state.bytes.slice(level.offset, level.offset + level.size)], { type: level.mime });
+      var url = URL.createObjectURL(blob);
+      state.previewUrl = url;
+
+      updateLevelHint(level, kind === "png" ? "PNG" : "WebP");
+      previewImg.onload = function () {
+        if (token !== state.token) return;
+        previewImg.classList.remove("hidden");
+        previewEmpty.classList.add("hidden");
+        state.imageReady = true;
+        downloadPngBtn.disabled = false;
+        var actual = previewImg.naturalWidth + " \u00d7 " + previewImg.naturalHeight;
+        var extra = kind === "png" ? "PNG" : "WebP";
+        if (previewImg.naturalWidth !== level.width || previewImg.naturalHeight !== level.height) {
+          extra += " \u00b7 decoded " + actual;
+        }
+        updateLevelHint(level, extra);
+      };
+      previewImg.onerror = function () {
+        if (token !== state.token) return;
+        clearPreview("The browser could not decode this embedded " + (kind === "png" ? "PNG" : "WebP") + " image.");
+        setStatus("warn", "metadata only", state.fileName + " \u00b7 " + state.parsed.header.imageFormatName);
+      };
+      previewImg.src = url;
+    }
+
+    function renderRaw(level) {
+      var decoded;
+      try {
+        decoded = CTEX.decodeRaw(state.bytes, level, state.parsed.header.imageFormat, 4000000);
+      } catch (e) {
+        previewEmpty.textContent = "Could not decode this image format.";
+        previewEmpty.classList.remove("hidden");
+        setStatus("warn", "metadata only", state.fileName + " \u00b7 " + state.parsed.header.imageFormatName);
+        return;
+      }
+      if (!decoded) {
+        previewEmpty.textContent = "No preview is available for this image format.";
+        previewEmpty.classList.remove("hidden");
+        setStatus("warn", "metadata only", state.fileName + " \u00b7 " + state.parsed.header.imageFormatName);
+        return;
+      }
+
+      previewCanvas.width = decoded.width;
+      previewCanvas.height = decoded.height;
+      var context = previewCanvas.getContext("2d");
+      context.putImageData(new ImageData(decoded.data, decoded.width, decoded.height), 0, 0);
+      previewCanvas.classList.remove("hidden");
+      previewEmpty.classList.add("hidden");
+      state.rawLevel = decoded;
+      state.rawScaled = decoded.scaled;
+      downloadPngBtn.disabled = false;
+      updateLevelHint(level, decoded.scaled
+        ? "raw \u00b7 preview scaled to " + decoded.width + " \u00d7 " + decoded.height
+        : "raw");
+    }
+
+    function copyMetadata() {
+      var parsed = state.parsed;
+      if (!parsed) return;
+      var payload = {
+        file: state.fileName,
+        bytes: state.fileSize,
+        container: parsed.header.magic,
+        version: parsed.header.version,
+        recordedSize: [parsed.header.logicalWidth, parsed.header.logicalHeight],
+        imageSize: [parsed.header.width, parsed.header.height],
+        flags: { value: parsed.flags.value, names: parsed.flags.names, unknownBits: parsed.flags.unknown },
+        mipmapLimit: parsed.header.mipmapLimit,
+        dataFormat: { id: parsed.header.dataFormat, name: parsed.header.dataFormatName },
+        imageFormat: { id: parsed.header.imageFormat, name: parsed.header.imageFormatName },
+        payloadStart: 52,
+        payloadEnd: parsed.payloadEnd,
+        trailingBytes: parsed.trailing,
+        reserved: parsed.header.reserved,
+        levels: parsed.levels.map(function (level) {
+          return {
+            level: level.index,
+            width: level.width,
+            height: level.height,
+            offset: level.offset,
+            bytes: level.size,
+            kind: level.kind
+          };
+        })
+      };
+      var button = copyBtn;
+      Toolkit.copyText(JSON.stringify(payload, null, 2)).then(function () {
+        Toolkit.flash(button, "Copied!");
+      });
+    }
+
+    function levelExtension(level) {
+      if (level.kind === "png") return ".png";
+      if (level.kind === "webp") return ".webp";
+      if (level.kind === "basis") return ".basis";
+      if (level.kind === "unknown") return ".bin";
+      return ".raw";
+    }
+
+    function downloadLevel() {
+      var parsed = state.parsed;
+      if (!parsed) return;
+      var level = parsed.levels[state.levelIndex];
+      if (!level) return;
+      var blob = new Blob(
+        [state.bytes.slice(level.offset, level.offset + level.size)],
+        { type: level.mime || "application/octet-stream" }
+      );
+      Toolkit.download(blob, baseName(state.fileName) + "-mip" + level.index + levelExtension(level));
+    }
+
+    function downloadPng() {
+      var parsed = state.parsed;
+      if (!parsed) return;
+      var level = parsed.levels[state.levelIndex];
+      if (!level) return;
+
+      function save(canvas, suffix) {
+        try {
+          canvas.toBlob(function (blob) {
+            if (blob) Toolkit.download(blob, baseName(state.fileName) + "-mip" + level.index + suffix + ".png");
+          }, "image/png");
+        } catch (e) {
+          showError("Could not render this level to a canvas: " + (e && e.message ? e.message : String(e)));
+        }
+      }
+
+      if (parsed.previewKind === "raw" && state.rawLevel) {
+        save(previewCanvas, state.rawScaled ? "-preview" : "");
+        return;
+      }
+
+      if (!state.imageReady) return;
+      var canvas = document.createElement("canvas");
+      canvas.width = previewImg.naturalWidth;
+      canvas.height = previewImg.naturalHeight;
+      try {
+        canvas.getContext("2d").drawImage(previewImg, 0, 0);
+      } catch (e) {
+        showError("Could not draw this image to a canvas: " + (e && e.message ? e.message : String(e)));
+        return;
+      }
+      save(canvas, "");
+    }
+
+    async function loadFile(file) {
+      if (!file) return;
+      resetAll();
+      var loadToken = ++state.loadToken;
+      setStatus("muted", "reading\u2026", file.name);
+      try {
+        var buffer = await file.arrayBuffer();
+        if (loadToken !== state.loadToken) return;
+        var bytes = new Uint8Array(buffer);
+        var parsed = CTEX.parse(bytes);
+
+        state.fileName = file.name || "texture.ctex";
+        state.fileSize = bytes.length;
+        state.bytes = bytes;
+        state.parsed = parsed;
+        state.levelIndex = 0;
+
+        renderMetadata();
+        renderLevels();
+        populateLevelSelect();
+
+        warningEl.textContent = parsed.warning || "";
+        if (parsed.previewKind === "basis") {
+          appendWarning("Basis Universal payloads require a transcoder, so only metadata is available.");
+        } else if (parsed.previewKind === "compressed") {
+          appendWarning("VRAM-compressed " + parsed.header.imageFormatName +
+            " data cannot be decoded here; metadata and the raw payload are still available.");
+        } else if (parsed.previewKind === "unsupported") {
+          appendWarning("This payload layout is not recognised, so only metadata is available.");
+        }
+
+        copyBtn.disabled = false;
+        downloadBtn.disabled = parsed.levels.length === 0;
+        renderPreview();
+      } catch (e) {
+        resetAll();
+        showError(e && e.message ? e.message : String(e));
+      } finally {
+        fileInput.value = "";
+      }
+    }
+
+    function setDragging(active) {
+      dropZone.classList.toggle("dragging", active);
+    }
+
+    dropZone.addEventListener("click", function () {
+      fileInput.click();
+    });
+    dropZone.addEventListener("keydown", function (event) {
+      if (event.key === "Enter" || event.key === " ") {
+        event.preventDefault();
+        fileInput.click();
+      }
+    });
+    ["dragenter", "dragover"].forEach(function (name) {
+      dropZone.addEventListener(name, function (event) {
+        event.preventDefault();
+        setDragging(true);
+      });
+    });
+    ["dragleave", "drop"].forEach(function (name) {
+      dropZone.addEventListener(name, function (event) {
+        event.preventDefault();
+        setDragging(false);
+      });
+    });
+    dropZone.addEventListener("drop", function (event) {
+      var file = event.dataTransfer && event.dataTransfer.files && event.dataTransfer.files[0];
+      loadFile(file);
+    });
+    fileInput.addEventListener("change", function () {
+      loadFile(fileInput.files && fileInput.files[0]);
+    });
+    levelSelect.addEventListener("change", function () {
+      selectLevel(Number(levelSelect.value));
+    });
+    copyBtn.addEventListener("click", copyMetadata);
+    downloadBtn.addEventListener("click", downloadLevel);
+    downloadPngBtn.addEventListener("click", downloadPng);
+    document.getElementById("clearBtn").addEventListener("click", function () {
+      resetAll();
+      fileInput.value = "";
+    });
+
+    resetAll();
+  </script>
+</body>
+</html>

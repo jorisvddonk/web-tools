@@ -40,6 +40,7 @@ Every tool is a single page at `https://jorisvddonk.github.io/web-tools/<name>.h
 | --- | --- | --- |
 | Diagram renderer | [diagrams.html](https://jorisvddonk.github.io/web-tools/diagrams.html) | Twelve diagram formats with examples, highlighting, dark mode, recommender and portable exports |
 | Image resizer / converter | [image.html](https://jorisvddonk.github.io/web-tools/image.html) | Resize, compress and convert to JPEG, PNG, WebP or AVIF |
+| CTEX viewer | [ctex.html](https://jorisvddonk.github.io/web-tools/ctex.html) | Inspect Godot 4 `.ctex`/`.stex` headers, flags, mip levels and payload offsets; preview embedded PNG, WebP and uncompressed image data |
 | Favicon generator | [favicon.html](https://jorisvddonk.github.io/web-tools/favicon.html) | PNG favicons at common sizes plus a multi-size `favicon.ico`, with an HTML snippet |
 | QR generator / decoder | [qr.html](https://jorisvddonk.github.io/web-tools/qr.html) | Generate styled QR codes and decode QR images, including pasted screenshots |
 | Colour converter & contrast | [color.html](https://jorisvddonk.github.io/web-tools/color.html) | HEX/RGB/HSL/HSV/OKLCH conversion and WCAG AA/AAA contrast |
