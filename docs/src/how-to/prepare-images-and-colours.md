@@ -51,8 +51,8 @@ Review the result before shipping: metadata removal also removes embedded diagra
 ## Inspect a Godot compressed texture
 
 1. Open the [CTEX viewer](https://jorisvddonk.github.io/web-tools/ctex.html).
-2. Drop a `.ctex` file from a Godot 4 project (for example under `.godot/imported/`), or a Godot 4 `.stex` file. Both use the `GST2` container.
-3. Read the header and payload layout in **Contents**, then use the **Mip level** selector to preview a level. Click the preview or **View fullscreen** to inspect it at full size, or download the level.
+2. Drop one or more `.ctex` files from a Godot 4 project (for example under `.godot/imported/`), or Godot 4 `.stex` files. Both use the `GST2` container, and each file appears in its own card.
+3. In a card, read the header and payload layout in **Contents**, then use the **Mip level** selector to preview a level. Click the preview or **View fullscreen** to inspect it at full size, or download the level.
 
 Lossless and lossy texture modes embed PNG or WebP data, which is previewed directly. **VRAM Compressed** (DXT, ETC2, ASTC) and **Basis Universal** payloads are listed as metadata only, because decoding them needs a GPU block decoder or Basis transcoder. The bottom of the page still lets you download the exact bytes of each level.
 
