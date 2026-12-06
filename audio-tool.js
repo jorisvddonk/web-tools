@@ -124,13 +124,14 @@
     if (!file) return;
     var f = createCard(file);
     files.push(f);
-    filesEl.appendChild(f.elements.card);
+    filesEl.insertBefore(f.elements.card, filesEl.firstChild);
     updateCount();
     readFile(f);
   }
 
   function addFiles(list) {
-    Array.prototype.slice.call(list || []).forEach(addFile);
+    var incoming = Array.prototype.slice.call(list || []);
+    for (var i = incoming.length - 1; i >= 0; i--) addFile(incoming[i]);
   }
 
   function removeFile(f) {
