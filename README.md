@@ -46,7 +46,6 @@ Simple static web tools that each do one thing. Everything runs locally in your 
 | --- | --- |
 | [diagram renderer](https://jorisvddonk.github.io/web-tools/diagrams.html) | Render Mermaid, Graphviz DOT, D2, Nomnoml, WaveDrom, Vega-Lite, ECharts, Markmap, BPMN, Svgbob, Pikchr and js-sequence-diagrams locally, with 46 examples, CodeMirror syntax highlighting, dark mode with theme-aware diagram palettes, a guided recommender and SVG/PNG export (SVG only for Markmap/BPMN). Exports embed their source, so an exported SVG or PNG can be dropped back in to restore the diagram; dropped or pasted source text is detected automatically. |
 | [image resizer / converter](https://jorisvddonk.github.io/web-tools/image.html) | Resize, compress and convert images to JPEG, PNG, WebP or AVIF with quality and background controls. |
-| [ctex viewer](https://jorisvddonk.github.io/web-tools/ctex.html) | Inspect one or more Godot 4 `.ctex`/`.stex` textures: header fields, flags, mip levels and payload offsets, with a per-file card, previews of embedded PNG, WebP and uncompressed image data, and a fullscreen view. |
 | [favicon generator](https://jorisvddonk.github.io/web-tools/favicon.html) | Generate favicon PNGs at common sizes plus a multi-size `favicon.ico`, with an HTML snippet. |
 | [qr code generator / decoder](https://jorisvddonk.github.io/web-tools/qr.html) | Generate styled QR codes and decode QR images, including pasted screenshots. |
 | [color converter & contrast checker](https://jorisvddonk.github.io/web-tools/color.html) | Convert HEX/RGB/HSL/HSV/OKLCH and check WCAG AA/AAA contrast for text. |
@@ -56,6 +55,14 @@ Simple static web tools that each do one thing. Everything runs locally in your 
 | [rgba_extractor](https://jorisvddonk.github.io/web-tools/rgba_extractor.html) | Drop in an image to extract pixels as a flat RGBA array, an array of tuples or JSON with width/height. |
 
 The diagram renderer intentionally omits PlantUML because it requires a server-side renderer.
+
+### Godot
+
+| Tool | What it does |
+| --- | --- |
+| [ctex viewer](https://jorisvddonk.github.io/web-tools/ctex.html) | Inspect one or more Godot 4 `.ctex`/`.stex` textures: header fields, flags, mip levels and payload offsets, with a per-file card, previews of embedded PNG, WebP and uncompressed image data, and a fullscreen view. |
+| [mp3str player](https://jorisvddonk.github.io/web-tools/mp3str.html) | Play the MP3 streams inside Godot 4 `.mp3str` resources, with BPM, beats, loop details and MP3 downloads. |
+| [sample player](https://jorisvddonk.github.io/web-tools/sample.html) | Play Godot 4 `.sample` resources by decoding 8/16-bit PCM, IMA ADPCM or QOA to WAV, with sample-rate, channel, loop and download details. |
 
 Full documentation for every tool lives in the mdBook guide under [`docs/`](docs/): start at the [tutorials](docs/src/tutorials/first-five-minutes.md), follow a [how-to guide](docs/src/how-to/format-and-validate-json.md), look things up in the [reference](docs/src/reference/tools.md), or read the [explanation](docs/src/explanation/architecture.md).
 

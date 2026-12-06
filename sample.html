@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>sample player</title>
+  <meta name="description" content="Play Godot AudioStreamWAV .sample resources, including PCM, IMA ADPCM and QOA, locally in your browser.">
+  <link rel="stylesheet" href="./style.css">
+  <link rel="stylesheet" href="./godot-audio.css">
+</head>
+<body data-audio-kind="sample">
+  <main>
+    <a class="back" href="./index.html">&larr; all tools</a>
+    <h1>sample player</h1>
+    <p class="subtitle">Play Godot <span class="mono">AudioStreamWAV</span> samples, including PCM, IMA ADPCM and QOA. Nothing is uploaded.</p>
+
+    <div id="dropZone" role="button" tabindex="0">
+      <strong>Drop .sample files here</strong> or click to choose one or more
+      <div class="hint" style="margin-top:0.25rem">Godot 4 <span class="mono">AudioStreamWAV</span> resources. Plain <span class="mono">.wav</span> files also work.</div>
+      <input type="file" id="fileInput" accept=".sample,.wav" multiple class="hidden">
+    </div>
+
+    <div class="row" style="margin-top:1rem">
+      <span id="fileCountBadge" class="badge muted">no files</span>
+      <span class="hint">Drop or choose more files at any time.</span>
+      <span class="spacer"></span>
+      <button id="clearAllBtn" type="button" class="secondary" disabled>Clear all</button>
+    </div>
+
+    <div id="files" class="files"></div>
+
+    <footer>
+      Reads the binary <span class="mono">RSRC</span> AudioStreamWAV resource, decodes 8/16-bit PCM, IMA ADPCM or QOA
+      locally, and plays the result as WAV. IMA ADPCM may include encoder padding at the end. Nothing is uploaded.
+    </footer>
+  </main>
+
+  <template id="audioTemplate">
+    <article class="card audioCard">
+      <div class="fileHead">
+        <div class="fileTitle">
+          <strong class="fileName"></strong>
+          <span class="badge muted fileStatus">reading&hellip;</span>
+          <div class="hint fileSummary"></div>
+        </div>
+        <button type="button" class="secondary tiny removeBtn">Remove</button>
+      </div>
+      <div class="hint fileWarning" style="color:var(--warn)"></div>
+      <div class="error fileError" role="alert"></div>
+
+      <div class="audioBody hidden">
+        <audio class="player" controls preload="metadata"></audio>
+        <div class="row">
+          <button type="button" class="secondary downloadBtn" disabled>Download</button>
+          <button type="button" class="secondary downloadRawBtn hidden" disabled>Download raw</button>
+          <button type="button" class="secondary copyBtn" disabled>Copy metadata</button>
+        </div>
+        <table class="metaTable">
+          <tbody class="metaBody"></tbody>
+        </table>
+      </div>
+    </article>
+  </template>
+
+  <script src="./toolkit.js"></script>
+  <script src="./godot-audio.js"></script>
+  <script src="./audio-tool.js"></script>
+</body>
+</html>

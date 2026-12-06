@@ -11,6 +11,8 @@ web-tools targets current evergreen browsers. There is no build step and no tran
 | `DOMParser` / `XMLSerializer` | diagram renderer, SVG tools | |
 | `<canvas>` 2D context | image tools, PNG export | |
 | `createImageBitmap`, `toBlob` | image tools | |
+| `<audio>` and media decoding | Godot audio players | MP3 playback depends on browser MP3 support |
+| `BigInt`, `DataView` | CTEX viewer, Godot audio players | QOA slices and binary resources |
 | WebAssembly | D2, Svgbob | compiled renderers loaded from a CDN |
 | `localStorage` | diagram renderer | private windows may clear it on close |
 | `navigator.clipboard` | copy buttons | falls back to a hidden textarea + `execCommand` |
@@ -39,6 +41,7 @@ If you are offline, tools that need a CDN report a load failure instead of rende
 - **Remote `$ref`s are not fetched** by the JSON Schema tester.
 - **Very large images** are limited by the browser's canvas size limits (usually 16k pixels per side and a few hundred megabytes of memory).
 - **GPU-compressed and Basis Universal textures are metadata-only** in the CTEX viewer. DXT, ETC2 and ASTC need a hardware block decoder, and Basis Universal needs its transcoder; the embedded PNG, WebP and uncompressed levels can still be previewed.
+- **Godot binary resources must be `RSRC`**, not compressed `RSCC`. The sample player supports 8/16-bit PCM, IMA ADPCM and QOA; the MP3STR player needs browser MP3 support.
 - **Printing** is not a designed path; export SVG or PNG instead.
 
 ## Related

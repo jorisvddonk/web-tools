@@ -7,6 +7,7 @@ Every tool in this collection processes data in your browser. There is no backen
 - text pasted into any tool;
 - JSON, YAML, CSV and `.env` documents;
 - images dropped into the image tools;
+- audio files dropped into the Godot audio players;
 - hashes, tokens and secrets used for JWT verification;
 - diagrams and their exported files.
 

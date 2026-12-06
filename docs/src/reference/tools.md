@@ -40,7 +40,6 @@ Every tool is a single page at `https://jorisvddonk.github.io/web-tools/<name>.h
 | --- | --- | --- |
 | Diagram renderer | [diagrams.html](https://jorisvddonk.github.io/web-tools/diagrams.html) | Twelve diagram formats with examples, highlighting, dark mode, recommender and portable exports |
 | Image resizer / converter | [image.html](https://jorisvddonk.github.io/web-tools/image.html) | Resize, compress and convert to JPEG, PNG, WebP or AVIF |
-| CTEX viewer | [ctex.html](https://jorisvddonk.github.io/web-tools/ctex.html) | Inspect one or more Godot 4 `.ctex`/`.stex` files, each in its own card, with headers, flags, mip levels, payload offsets, PNG/WebP/raw previews and fullscreen |
 | Favicon generator | [favicon.html](https://jorisvddonk.github.io/web-tools/favicon.html) | PNG favicons at common sizes plus a multi-size `favicon.ico`, with an HTML snippet |
 | QR generator / decoder | [qr.html](https://jorisvddonk.github.io/web-tools/qr.html) | Generate styled QR codes and decode QR images, including pasted screenshots |
 | Colour converter & contrast | [color.html](https://jorisvddonk.github.io/web-tools/color.html) | HEX/RGB/HSL/HSV/OKLCH conversion and WCAG AA/AAA contrast |
@@ -48,6 +47,14 @@ Every tool is a single page at `https://jorisvddonk.github.io/web-tools/<name>.h
 | SVG viewer / optimizer | [svg.html](https://jorisvddonk.github.io/web-tools/svg.html) | Preview SVG and strip comments, metadata, scripts, handlers and whitespace |
 | Palette | [palette.html](https://jorisvddonk.github.io/web-tools/palette.html) | Extract an image palette ordered along a z-order curve; copy lists or a palette PNG |
 | RGBA extractor | [rgba_extractor.html](https://jorisvddonk.github.io/web-tools/rgba_extractor.html) | Extract pixels as a flat array, tuples, or JSON with dimensions |
+
+## Godot
+
+| Tool | Page | What it does |
+| --- | --- | --- |
+| CTEX viewer | [ctex.html](https://jorisvddonk.github.io/web-tools/ctex.html) | Inspect one or more Godot 4 `.ctex`/`.stex` files, each in its own card, with headers, flags, mip levels, payload offsets, PNG/WebP/raw previews and fullscreen |
+| MP3STR player | [mp3str.html](https://jorisvddonk.github.io/web-tools/mp3str.html) | Extract and play the MP3 stream inside a Godot 4 `.mp3str` resource, with BPM/beat/loop metadata and downloads |
+| Sample player | [sample.html](https://jorisvddonk.github.io/web-tools/sample.html) | Decode and play Godot 4 `.sample` resources using PCM, IMA ADPCM or QOA, with sample-rate, channel, loop and download details |
 
 ## Not included
 

@@ -15,6 +15,7 @@
 - [Clean up and compare text](how-to/clean-up-and-compare-text.md)
 - [Inspect URLs, tokens and timestamps](how-to/inspect-urls-tokens-timestamps.md)
 - [Prepare images and colour assets](how-to/prepare-images-and-colours.md)
+- [Inspect and play Godot assets](how-to/inspect-and-play-godot-assets.md)
 - [Render a diagram](how-to/render-a-diagram.md)
 - [Share and restore diagrams](how-to/share-and-restore-diagrams.md)
 - [Choose a diagram with the recommender](how-to/choose-a-diagram.md)

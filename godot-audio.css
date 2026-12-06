@@ -1,0 +1,18 @@
+/* Shared styling for the Godot audio player tools. */
+#dropZone { border: 2px dashed var(--border); border-radius: 10px; padding: 1.5rem; text-align: center; cursor: pointer; background: #fff; }
+#dropZone.dragging { border-color: var(--accent); background: #faf8ff; }
+
+.files { display: grid; gap: 1rem; margin-top: 1.25rem; }
+.files .card { margin-top: 0; }
+.fileHead { display: flex; align-items: flex-start; gap: 0.75rem; justify-content: space-between; }
+.fileTitle { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; min-width: 0; }
+.fileName { overflow-wrap: anywhere; }
+.fileSummary { flex-basis: 100%; }
+.fileWarning:empty, .fileError:empty { display: none; }
+
+.audioBody { margin-top: 1rem; }
+.audioBody .player { width: 100%; }
+.audioBody .row { margin-top: 0.75rem; }
+.metaTable { margin-top: 1rem; }
+.metaTable th { width: 10.5rem; white-space: nowrap; text-transform: none; letter-spacing: 0; font-size: 0.85rem; }
+.metaTable td { font-family: var(--mono); font-size: 0.85rem; }
